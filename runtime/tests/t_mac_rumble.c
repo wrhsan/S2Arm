@@ -19,7 +19,17 @@ static int after(const char *text, const char *key, const char *needle) { const 
 static int hid_only_without_haptics(const char *text) {
     const char *g = strstr(text, "if (!r->device.haptics)"), *call = strstr(text, "s2a_mac_hid_pad_rumble(");
     const char *end = g ? strstr(g, "if (r->split < 0)") : NULL;
-    return g && call && end && count_in(text, "s2a_mac_hid_pad_rumble(") == 1 && call > g && call < end;
+    return g && call && end && count_in(text, "s2a_mac_hid_pad_rumble(") == 2 && call > g && call < end;
+}
+// 系统认成 Switch Pro 的第三方 2.4G 手柄不在 joycon_imu.m 的 VID/PID 白名单里：gen1 出口返回 0 时
+// 必须继续落到标准 Pro HID 出口，不能无条件 return 把震动吞掉
+static int gen1_falls_through(const char *text) {
+    const char *play = strstr(text, "static void rumbler_play");
+    if (!play) return 0;
+    const char *jc = strstr(play, "s2a_joycon_rumble(");
+    const char *guard = strstr(play, "if (sent) return;");
+    const char *hid = strstr(play, "s2a_mac_hid_pad_rumble(");
+    return jc && guard && hid && jc < guard && guard < hid;
 }
 static int near(float got, float want) { return fabsf(got - want) < 0.005f; }
 
@@ -70,8 +80,14 @@ int main(int argc, char **argv) {
           "rumble_session 调用点把关闭状态原样传给 helper，不反传");
 
     // ---- 有 CoreHaptics 的手柄完全不进 HID 路径（维护者 11-29：这条只在无 haptics 时走，最坏照旧不震，不碰有 haptics 的手柄）----
-    check(hid_only_without_haptics(source), "HID 震动出口只在 !r->device.haptics 分支里（全文 1 处，在 split 分支之前）");
-    check(!hid_only_without_haptics("static void rumbler_play(S2ARumbler *r, s2a_pad_vibration pair[2]) {\n    if (s2a_mac_hid_pad_rumble(n, pair)) return;\n    if (!r->device.haptics) { rumbler_stop(r); return; }\n    if (r->split < 0) {"),
+    check(hid_only_without_haptics(source), "HID 震动出口只在 !r->device.haptics 分支里（全文 2 处：厂商名与类别名，在 split 分支之前）");
+    check(gen1_falls_through(source), "gen1 HID 出口没发出去时落到标准 Pro HID 出口，不吞掉第三方 Pro 的震动");
+    check(!gen1_falls_through("static void rumbler_play(S2ARumbler *r, s2a_pad_vibration pair[2]) {\n"
+                              "    if (!r->device.haptics) { int mask = gen1_rumble_mask(r->device);\n"
+                              "        if (mask) { s2a_joycon_rumble(mask, pair); return; }\n"
+                              "        if (s2a_mac_hid_pad_rumble(name, pair)) return; }\n}"),
+          "负对照：gen1 出口无条件 return → 判据红");
+    check(!hid_only_without_haptics("static void rumbler_play(S2ARumbler *r, s2a_pad_vibration pair[2]) {\n    if (s2a_mac_hid_pad_rumble(n, pair)) return;\n    if (s2a_mac_hid_pad_rumble(c, pair)) return;\n    if (!r->device.haptics) { rumbler_stop(r); return; }\n    if (r->split < 0) {"),
           "负对照：HID 出口挪到 haptics 判断之前（有 haptics 的手柄也会进）→ 判据红");
     {   // 行为：有 haptics 的手柄换上时 rumble_select 已给会话号（这里 7）；同名第三方 Pro 也在（has_pro = 1）时补建逻辑不另起会话、不动计数器
         _Atomic uint64_t e7 = 7, c7 = 7;

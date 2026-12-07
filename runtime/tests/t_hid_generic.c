@@ -105,6 +105,8 @@ int main(void) {
     CHECK(s2a_hidg_route(1, 0x057e, 1, 0, 0) == S2A_HIDG_TAKE && s2a_hidg_route(1, 0, 0, 0, 0) == S2A_HIDG_TAKE, "Pro：原厂 / 0 号厂商都立刻读");
     CHECK(s2a_hidg_route(1, 0x057e, 1, 1, 0) == S2A_HIDG_YIELD && s2a_hidg_route(1, 0, 0, 1, 5000000) == S2A_HIDG_YIELD, "Pro：系统列出同名就让（不成两个玩家）");
     CHECK(s2a_hidg_is_pro("Lic Pro Controller") && s2a_hidg_is_pro("PRO CONTROLLER") && !s2a_hidg_is_pro("Stadia Controller") && !s2a_hidg_is_pro(""), "Pro 那一支按名字");
+    CHECK(s2a_hidg_pro_name_fallback("Pro Controller", 1) && s2a_hidg_pro_name_fallback("GAMESIR", 0) == 0, "按名匹配不到时：场上恰好一只 Pro 才按协议身份认，没有不认");
+    CHECK(!s2a_hidg_pro_name_fallback("Pro Controller", 0) && !s2a_hidg_pro_name_fallback("Pro Controller", 2) && !s2a_hidg_pro_name_fallback("DUALSHOCK 4 Wireless Controller", 1), "多只不猜、DS4 描述文件不误认");
     CHECK(s2a_hidg_jc_body_pid(0x2006, "Pro Controller") == 0x2009 && s2a_hidg_jc_body_pid(0x2007, "Wireless Pro Controller") == 0x2009, "冒用 Joy-Con 产品号的第三方 Pro：按 Pro 认");
     CHECK(s2a_hidg_jc_body_pid(0x2006, "Joy-Con (L)") == 0x2006 && s2a_hidg_jc_body_pid(0x2007, "Joy-Con (R)") == 0x2007 && s2a_hidg_jc_body_pid(0x2006, NULL) == 0x2006 &&
           s2a_hidg_jc_body_pid(0x2006, "Joy-Con Pro Controller Grip") == 0x2006 && s2a_hidg_jc_body_pid(0x2009, "Pro Controller") == 0x2009, "真 Joy-Con / 没名字 / 真 Pro：照产品号");

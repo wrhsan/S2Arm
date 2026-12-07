@@ -79,6 +79,11 @@ static inline void s2a_hidg_sticks(const s2a_hidg *h, int16_t s[4]) {
 
 // 走 Switch Pro 协议那一支（hid_pad.m 切 0x30 完整报告、体感）：名字带「Pro Controller」，大小写不敏感
 static inline int s2a_hidg_is_pro(const char *name) { return name && strcasestr(name, "Pro Controller") != NULL; }
+// 系统描述文件给的名字（GCController.vendorName）未必等于 HID ProductKey：场上恰好一只 Pro 时按协议身份认，
+//   多只不猜，免得震错手柄。只用于震动出口定位，不改让位判定。
+static inline int s2a_hidg_pro_name_fallback(const char *name, int pro_count) {
+    return s2a_hidg_is_pro(name) && pro_count == 1;
+}
 // 北通宙斯 NS 模式上报 Nintendo 的 VID/PID。完整蓝牙地址只用于核对前缀。
 static inline int s2a_hidg_is_betop_ns(int vid, int pid, const char *transport, const char *address) {
     if (vid != 0x057e || pid != 0x2009 || !transport || strcasecmp(transport, "Bluetooth") ||

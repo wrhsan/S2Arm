@@ -194,6 +194,11 @@ static void report_cb(void *ctx, IOReturn r, void *sender, IOHIDReportType type,
 static hp_dev *pro_by_name_locked(const char *name) {
     if (!name || !name[0]) return NULL;
     for (int i = 0; i < S2A_HID_PAD_MAX; i++) if (g_dev[i].dev && g_dev[i].pro && !strcmp(g_dev[i].name, name)) return &g_dev[i];
+    // 系统描述文件给的名字未必等于 HID 产品名：场上只有一只 Pro 时按协议身份认，多只不猜，免得震错手柄
+    int pro_count = 0;
+    for (int i = 0; i < S2A_HID_PAD_MAX; i++) if (g_dev[i].dev && g_dev[i].pro) pro_count++;
+    if (s2a_hidg_pro_name_fallback(name, pro_count))
+        for (int i = 0; i < S2A_HID_PAD_MAX; i++) if (g_dev[i].dev && g_dev[i].pro) return &g_dev[i];
     return NULL;
 }
 int s2a_mac_hid_pad_has_pro(const char *name) {

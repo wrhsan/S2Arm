@@ -861,10 +861,17 @@ static BOOL rumbler_channel(S2ARumbler *r, int k, GCHapticsLocality locality, fl
 }
 static void rumbler_play(S2ARumbler *r, s2a_pad_vibration pair[2]) {
     if (!r) return;
-    if (!r->device.haptics) {   // 一代任天堂手柄：macOS 不给 haptics，走 HID（#520 E：每位玩家的手柄都要能震）；HID 那边本来就分左右
+    if (!r->device.haptics) {   // 没有 CoreHaptics 时走 HID：一代手柄按 Joy-Con 协议，其余第三方 Pro 按标准 Pro 报告
         int mask = gen1_rumble_mask(r->device);
-        if (mask) { s2a_joycon_rumble(mask, pair); return; }
+        int sent = mask ? s2a_joycon_rumble(mask, pair) : 0;
+        if (!sent && mask) {
+            static BOOL logged;   // 系统认成一代 Pro 但不是任天堂 VID/PID 时 gen1 出口没有设备，记一次再换出口
+            if (!logged) { logged = YES; fprintf(stderr, "[输入] 手柄震动（%s）：一代 HID 出口没有对应设备，改用标准 Pro HID 报告\n", r->device.vendorName.UTF8String ?: "?"); }
+        }
+        if (sent) return;
+        // 系统描述文件给的厂商名未必等于 HID 产品名，类别名也试一次（Switch Pro Controller 含 Pro Controller）
         if (s2a_mac_hid_pad_rumble(r->device.vendorName.UTF8String, pair)) return;
+        if (s2a_mac_hid_pad_rumble(r->device.productCategory.UTF8String, pair)) return;
         rumbler_stop(r); return;
     }
     if (r->split < 0) {
